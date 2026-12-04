@@ -1,6 +1,6 @@
 // Navegación y pantallas de la app
 (function () {
-  var VERSION = '2.18.0';
+  var VERSION = '2.19.2';
   var raiz = document.getElementById('pantalla');
   var historial = [];
   var estado = { testamento: 'AT', mecanica: 'tocar' };
@@ -284,6 +284,8 @@
       Actualizacion.enMenu(raiz);
       // Tarjetas del álbum ganadas fuera de los juegos (duelos, desafíos, amigos)
       setTimeout(function () { if (raiz.dataset.actual === 'menu') Album.revisar(); }, 900);
+      // Novedad de la 2.19.0 (una sola vez): guardar el progreso con una cuenta de Google
+      if (window.Cuenta) setTimeout(function () { if (raiz.dataset.actual === 'menu') Cuenta.avisoNovedad(); }, 2200);
       // Llegó un enlace o QR de una sala (?sala=…): ir directo a entrar al duelo
       if (window.Escaner && Escaner.pendiente()) setTimeout(function () { if (raiz.dataset.actual === 'menu') ir('online'); }, 500);
     },
@@ -413,6 +415,9 @@
           }).join('') + '</div>' +
           '<button class="btn-secundario btn-probar" data-accion="probar-voz">▶ Probar la voz</button>' +
         '</div>' +
+        (window.Cuenta && Cuenta.disponible()
+          ? '<button class="btn-secundario btn-mi-cuenta" data-accion="cuenta-abrir">' +
+              (Cuenta.esGoogle() ? '☁️ Mi cuenta: Google' : '📱 Mi cuenta: solo en este dispositivo') + '</button>' : '') +
         '<button class="btn-secundario" data-accion="cambiar-club">Cambiar club o personaje</button>' +
         (window.WebArca ? '<button class="btn-secundario" data-accion="web-recargar">🔄 Cargar la última versión</button>' : '') +
         '<button class="btn-principal" data-accion="cerrar-modal">Listo</button>' +
@@ -513,7 +518,12 @@
       case 'idioma':
         if (cambiarIdioma(b.dataset.valor) && raiz.dataset.actual === 'idioma') ir('bienvenida', null, true);
         break;
-      case 'comenzar': Sonido.toque(); if (perfil()) ir('menu', null, true); else ir('club', null, true); break;
+      case 'comenzar':
+        Sonido.toque();
+        if (perfil()) ir('menu', null, true);
+        else if (window.Cuenta && !Cuenta.elegida() && Cuenta.disponible()) ir('cuenta-elegir', null, true);
+        else ir('club', null, true);
+        break;
       case 'estilo-voz':
         Almacen.guardar('voz_estilo', b.dataset.estilo);
         document.querySelectorAll('.estilos-voz .chip-estilo').forEach(function (c) { c.classList.toggle('activo', c === b); });
@@ -554,7 +564,7 @@
       if (document.getElementById('modal').classList.contains('visible')) {
         document.getElementById('modal').classList.remove('visible');
       } else if (raiz.dataset.actual === 'menu' || raiz.dataset.actual === 'club' || raiz.dataset.actual === 'idioma' ||
-                 raiz.dataset.actual === 'carga' || raiz.dataset.actual === 'bienvenida') {
+                 raiz.dataset.actual === 'carga' || raiz.dataset.actual === 'bienvenida' || raiz.dataset.actual === 'cuenta-elegir') {
         CapApp.exitApp();
       } else volver();
     });

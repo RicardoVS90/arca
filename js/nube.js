@@ -50,15 +50,23 @@
     return c;
   }
   var Firebase = {
-    iniciar: function () {
-      if (fb.listo) return fb.listo;
-      fb.listo = cargarScript('js/vendor/firebase-app-compat.js')
+    cargar: function () {
+      if (fb.scripts) return fb.scripts;
+      fb.scripts = cargarScript('js/vendor/firebase-app-compat.js')
         .then(function () { return cargarScript('js/vendor/firebase-auth-compat.js'); })
         .then(function () { return cargarScript('js/vendor/firebase-firestore-compat.js'); })
         .then(function () {
           if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
           fb.db = firebase.firestore();
           try { fb.db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
+        })
+        .catch(function (e) { fb.scripts = null; throw e; });
+      return fb.scripts;
+    },
+    iniciar: function () {
+      if (fb.listo) return fb.listo;
+      fb.listo = Firebase.cargar()
+        .then(function () {
           return promesa(function (ok, mal) {
             var corte = firebase.auth().onAuthStateChanged(function (u) {
               corte();
@@ -70,6 +78,67 @@
         .catch(function (e) { fb.listo = null; throw e; });
       return fb.listo;
     },
+    // ---------- Cuenta de Google (guardar el progreso en la nube)
+    // Si ya había un jugador anónimo (Jugar en línea), se le "engancha" la cuenta de Google y conserva su perfil.
+    // Si esa cuenta de Google ya existía, se entra a ella (con su progreso y su perfil en línea).
+    usuarioGoogle: function () {
+      if (!window.firebase || !firebase.apps || !firebase.apps.length) return null;
+      var u = firebase.auth().currentUser, g = u && u.providerData.filter(function (p) { return p.providerId === 'google.com'; })[0];
+      return g ? { uid: u.uid, correo: g.email || u.email || '', nombre: g.displayName || '' } : null;
+    },
+    // antesDeCambiar(uidActual): se llama si la cuenta de Google ya existía y hay que dejar la cuenta de este
+    // dispositivo; devuelve una promesa (si falla, no se cambia de cuenta).
+    entrarConGoogle: function (nativo, antesDeCambiar) {
+      // Firebase se carga recién al usarlo: todo lo que lo toca va después de Firebase.iniciar()
+      var auth, Prov;
+      function cambiar(cred) {
+        var actual = auth.currentUser;
+        return (actual && antesDeCambiar ? antesDeCambiar(actual.uid) : Promise.resolve())
+          .then(function () { return auth.signInWithCredential(cred); });
+      }
+      function listo() { fb.listo = Promise.resolve(auth.currentUser.uid); return Firebase.usuarioGoogle(); }
+      function yaExiste(e) {
+        return e && (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use' || e.code === 'auth/provider-already-linked');
+      }
+      return Firebase.iniciar().then(function () {
+        auth = firebase.auth(); Prov = firebase.auth.GoogleAuthProvider;
+        var u = auth.currentUser;
+        if (nativo) {
+          var cred = Prov.credential(nativo.idToken);
+          if (u && Firebase.usuarioGoogle()) return auth.signInWithCredential(cred).then(listo);
+          return (u ? u.linkWithCredential(cred) : auth.signInWithCredential(cred))
+            .catch(function (e) { if (yaExiste(e)) return cambiar(cred); throw e; })
+            .then(listo);
+        }
+        var prov = new Prov();
+        prov.setCustomParameters({ prompt: 'select_account' });
+        if (u && Firebase.usuarioGoogle()) return auth.signInWithPopup(prov).then(listo);
+        return (u ? u.linkWithPopup(prov) : auth.signInWithPopup(prov))
+          .catch(function (e) {
+            if (yaExiste(e) && e.credential) return cambiar(e.credential);
+            throw e;
+          })
+          .then(listo);
+      });
+    },
+    salirDeGoogle: function () {
+      return Firebase.cargar().then(function () { return firebase.auth().signOut(); }).then(function () { fb.listo = null; });
+    },
+    // Borra la cuenta (Firebase pide haber entrado hace poco: si hace falta, se vuelve a pedir la cuenta)
+    borrarUsuario: function (nativo) {
+      var u;
+      return Firebase.iniciar().then(function () {
+        u = firebase.auth().currentUser;
+        if (!u) return;
+        return u.delete();
+      }).catch(function (e) {
+        if (!e || e.code !== 'auth/requires-recent-login') throw e;
+        var r = nativo ? u.reauthenticateWithCredential(firebase.auth.GoogleAuthProvider.credential(nativo.idToken))
+                       : u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+        return r.then(function () { return u.delete(); });
+      }).then(function () { fb.listo = null; });
+    },
+    necesitaReentrar: function (e) { return e && e.code === 'auth/requires-recent-login'; },
     // Código de recuperación: la cuenta anónima recibe una "llave" (usuario y clave inventados)
     tieneCodigo: function () {
       var u = firebase.auth().currentUser;
@@ -210,6 +279,33 @@
     },
     _cuentas: function () { try { return JSON.parse(localStorage.getItem('nube_local_cuentas') || '{}'); } catch (e) { return {}; } },
     _guardarCuentas: function (c) { localStorage.setItem('nube_local_cuentas', JSON.stringify(c)); },
+    // Simulador de "Entrar con Google": siempre la misma cuenta de prueba
+    usuarioGoogle: function () {
+      var g = sessionStorage.getItem('nube_google');
+      return g ? { uid: sessionStorage.getItem('nube_uid'), correo: g, nombre: 'Cuenta de prueba' } : null;
+    },
+    entrarConGoogle: function (nativo, antesDeCambiar) {
+      var self = this, k = 'google:prueba@gmail.com', actual = sessionStorage.getItem('nube_uid');
+      function listo(uid) { sessionStorage.setItem('nube_uid', uid); sessionStorage.setItem('nube_google', 'prueba@gmail.com'); return self.usuarioGoogle(); }
+      return demora(function () { return self._cuentas()[k]; }).then(function (existe) {
+        if (existe && existe.uid !== actual) {
+          return (actual && antesDeCambiar ? antesDeCambiar(actual) : Promise.resolve()).then(function () { return listo(existe.uid); });
+        }
+        if (!existe) {
+          var c = self._cuentas(); c[k] = { uid: actual || ('u' + Math.random().toString(36).slice(2, 10)) }; self._guardarCuentas(c);
+          return listo(c[k].uid);
+        }
+        return listo(existe.uid);
+      });
+    },
+    salirDeGoogle: function () {
+      return demora(function () { sessionStorage.removeItem('nube_google'); sessionStorage.removeItem('nube_uid'); });
+    },
+    borrarUsuario: function () {
+      var self = this;
+      return demora(function () { var c = self._cuentas(); delete c['google:prueba@gmail.com']; self._guardarCuentas(c); sessionStorage.removeItem('nube_google'); sessionStorage.removeItem('nube_uid'); });
+    },
+    necesitaReentrar: function () { return false; },
     tieneCodigo: function () {
       var c = this._cuentas(), uid = sessionStorage.getItem('nube_uid');
       return Object.keys(c).some(function (k) { return c[k].uid === uid; });
@@ -283,6 +379,14 @@
       return motor.iniciar().then(function (uid) { self.uid = uid; return uid; });
     },
     tieneCodigo: function () { return motor.tieneCodigo(); },
+    usuarioGoogle: function () { return motor.usuarioGoogle(); },
+    entrarConGoogle: function (nativo, antesDeCambiar) {
+      var self = this;
+      return motor.entrarConGoogle(nativo, antesDeCambiar).then(function (g) { self.uid = g.uid; return g; });
+    },
+    salirDeGoogle: function () { var self = this; return motor.salirDeGoogle().then(function () { self.uid = null; }); },
+    borrarUsuario: function (nativo) { var self = this; return motor.borrarUsuario(nativo).then(function () { self.uid = null; }); },
+    necesitaReentrar: function (e) { return motor.necesitaReentrar(e); },
     vincularCodigo: function (c, k) { return motor.vincularCodigo(c, k); },
     cambiarClave: function (c, v, n) { return motor.cambiarClave(c, v, n); },
     entrarConCodigo: function (c, k) { var self = this; return motor.entrarConCodigo(c, k).then(function (uid) { self.uid = uid; return uid; }); },

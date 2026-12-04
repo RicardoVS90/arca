@@ -1,6 +1,6 @@
 // Generado por herramientas/preparar-web.py — no editar a mano.
 // Versión web: guarda todo el juego en el teléfono para que funcione sin conexión.
-var CACHE = "arca-2.18.0-1fdae15798";
+var CACHE = "arca-2.19.2-21711c8bf7";
 var ARCHIVOS = [
 "./",
 "css/app.css",
@@ -165,6 +165,7 @@ var ARCHIVOS = [
 "img/logos/aventureros.png",
 "img/logos/conquistadores.png",
 "img/logos/en/aventureros.png",
+"img/logos/google-g.png",
 "img/logos/pt/aventureros.png",
 "img/mandamientos/mand-01.webp",
 "img/mandamientos/mand-02.webp",
@@ -274,6 +275,7 @@ var ARCHIVOS = [
 "js/actualizacion.js",
 "js/album.js",
 "js/app.js",
+"js/cuenta.js",
 "js/datos/album.js",
 "js/datos/alias.js",
 "js/datos/creacion.js",

@@ -1660,3 +1660,52 @@ body:not(.clasico) .ajuste-colores { display: block; }
 .estilos-idioma { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-idioma { display: inline-flex; align-items: center; gap: 6px; }
 .chip-idioma .bandera svg { width: 24px; height: 16px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+
+/* ---------- Cuenta: solo en este dispositivo o cuenta de Google ---------- */
+.lista-cuentas { display: grid; gap: 14px; }
+.tarjeta-cuenta {
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  background: var(--blanco); border-radius: 24px; padding: 16px 18px; box-shadow: var(--sombra);
+  transition: transform .15s;
+}
+.tarjeta-cuenta:active { transform: scale(.97); }
+.tc-icono { font-size: 2.8rem; line-height: 1; flex: none; width: 64px; text-align: center; }
+.tc-texto { display: grid; gap: 4px; }
+.tc-texto b { font-size: 1.35rem; font-weight: 800; }
+.tc-texto small { font-size: 1rem; color: var(--tinta-suave); line-height: 1.3; }
+.tc-texto small.tc-adulto { color: var(--primario-osc); font-weight: 700; }
+.tc-google { border: 3px solid var(--primario); }
+.cuenta-nota { text-align: center; color: var(--tinta-suave); margin: 14px 0 0; }
+.panel-cuenta { display: grid; gap: 12px; }
+.cuenta-actual { display: flex; align-items: center; gap: 14px; background: var(--blanco); border-radius: 24px; padding: 16px 18px; box-shadow: var(--sombra); }
+.cuenta-actual b { display: block; font-size: 1.3rem; font-weight: 800; }
+.cuenta-actual small { display: block; color: var(--tinta-suave); word-break: break-all; }
+.cuenta-actual small.cuenta-estado { word-break: normal; color: var(--primario-osc); font-weight: 700; }
+.cuenta-explica { margin: 4px 2px; line-height: 1.4; }
+.panel-cuenta .btn-borrar-perfil { margin-top: 10px; }
+.caja-adulto { text-align: center; }
+.caja-adulto h2 { margin: 0; }
+.adulto-icono { font-size: 2.6rem; }
+.adulto-texto { margin: 0; color: var(--tinta-suave); }
+.adulto-cuenta { font-size: 2rem; font-weight: 800; padding: 6px 0; border-radius: 16px; background: var(--suave); }
+.adulto-resp { display: inline-block; min-width: 2.2em; color: var(--primario-osc); }
+.caja-adulto.error .adulto-cuenta { background: var(--error); color: #fff; animation: sacudir .4s; }
+.caja-adulto.error .adulto-resp { color: #fff; }
+.teclado-adulto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 280px; margin: 0 auto; width: 100%; }
+.teclado-adulto .tecla { height: 54px; border-radius: 14px; font-size: 1.5rem; font-weight: 800; background: var(--blanco); box-shadow: 0 3px 0 rgba(29,53,87,.18); border: 2px solid var(--suave); }
+.teclado-adulto .tecla.borrar { background: #FFE3E0; }
+.teclado-adulto .tecla.ok { background: var(--exito); color: #fff; }
+.teclado-adulto .tecla:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(29,53,87,.18); }
+.caja-novedad { text-align: center; }
+.caja-novedad h2 { margin: 0; }
+.cuenta-nota.chica { font-size: .9rem; margin-top: 2px; }
+.alias-cambio { font-size: 1.5rem; font-weight: 800; color: var(--primario-osc); background: var(--suave); border-radius: 14px; padding: 6px 12px; }
+.aviso-online .aviso-detalle { display: block; margin-top: 6px; font-size: .78rem; font-weight: 500; opacity: .9; word-break: break-word; user-select: text; }
+/* Botón de Google según sus pautas de marca (no toma los colores temáticos de la app) */
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px;
+  padding: 10px 18px; border-radius: 999px; background: #FFFFFF; border: 1px solid #747775; color: #1F1F1F; box-shadow: none;
+  font-family: 'Google Sans', Roboto, 'Segoe UI', system-ui, sans-serif; font-weight: 500; font-size: 1.05rem; line-height: 1.25; }
+.btn-google:active { background: #F2F2F2; }
+.btn-google:disabled { opacity: .6; }
+.btn-google .g-logo { width: 22px; height: 22px; flex: none; }
+.tc-icono .g-logo { width: 46px; height: 46px; display: block; margin: 0 auto; }

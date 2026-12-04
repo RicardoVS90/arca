@@ -60,6 +60,8 @@
   // Código de recuperación: está programado pero apagado. Poner true para mostrarlo
   // (antes hay que activar "Correo electrónico/contraseña" en Firebase Authentication).
   var CODIGO_RECUPERACION = false;
+  // Al entrar o salir de la cuenta de Google cambia el jugador: olvidar el perfil cargado
+  document.addEventListener('arca-cuenta', function () { yo = null; cachePerfiles = {}; });
 
   // ---------------------------------------------------------------- utilidades
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -343,7 +345,24 @@
     return '<span class="nom">' + esc(n.alias) + (n.antes ? '<small class="antes">antes ' + esc(n.antes) + '</small>' : '') + (extra || '') + '</span>';
   }
 
-  // Borra todo lo que el jugador tiene en línea (perfil, alias, amistades y puntaje de la semana)
+  // Borra todo lo que el jugador tiene en línea (perfil, alias, amistades y puntaje de la semana).
+  // Lo usa también la cuenta de Google (js/cuenta.js) para liberar un perfil que queda sin uso.
+  function borrarDatosEnLinea(uid, aliasKey) {
+    return Promise.all([
+      Nube.consulta('amistades', { donde: [['miembros', 'array-contains', uid]] }),
+      Nube.doc('ranking/' + semana() + '_' + clubActual() + '/jugadores/' + uid)
+    ]).then(function (r) {
+      var ops = r[0].map(function (a) { return { op: 'borrar', ruta: 'amistades/' + a.id }; });
+      if (aliasKey) ops.push({ op: 'borrar', ruta: 'alias/' + aliasKey });
+      ops.push({ op: 'borrar', ruta: 'usuarios/' + uid });
+      return Nube.lote(ops).then(function () {
+        if (r[1]) return Nube.poner('ranking/' + semana() + '_' + clubActual() + '/jugadores/' + uid,
+          { alias: 'Jugador', avatar: 'estrella', puntos: Nube.inc(0) }, true).catch(function () {});
+      });
+    });
+  }
+  window.OnlineBorrarDatos = borrarDatosEnLinea;
+
   function borrarPerfil(b) {
     if (!b.dataset.seguro) {
       b.dataset.seguro = '1';
@@ -351,18 +370,7 @@
       return;
     }
     b.disabled = true;
-    var uid = yo.uid;
-    Promise.all([
-      Nube.consulta('amistades', { donde: [['miembros', 'array-contains', uid]] }),
-      Nube.doc('ranking/' + semana() + '_' + clubActual() + '/jugadores/' + uid)
-    ]).then(function (r) {
-      var ops = r[0].map(function (a) { return { op: 'borrar', ruta: 'amistades/' + a.id }; });
-      ops.push({ op: 'borrar', ruta: 'alias/' + yo.aliasKey }, { op: 'borrar', ruta: 'usuarios/' + uid });
-      return Nube.lote(ops).then(function () {
-        if (r[1]) return Nube.poner('ranking/' + semana() + '_' + clubActual() + '/jugadores/' + uid,
-          { alias: 'Jugador', avatar: 'estrella', puntos: Nube.inc(0) }, true).catch(function () {});
-      });
-    }).then(function () {
+    borrarDatosEnLinea(yo.uid, yo.aliasKey).then(function () {
       yo = null;
       aviso('Tu perfil en línea fue borrado', 'ok');
       App.reemplazar('menu');
