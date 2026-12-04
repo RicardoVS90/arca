@@ -1,6 +1,6 @@
 // Generado por herramientas/preparar-web.py — no editar a mano.
 // Versión web: guarda todo el juego en el teléfono para que funcione sin conexión.
-var CACHE = "arca-2.19.2-21711c8bf7";
+var CACHE = "arca-2.19.3-d863794918";
 var ARCHIVOS = [
 "./",
 "css/app.css",
